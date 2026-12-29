@@ -1037,6 +1037,10 @@ Hud g_h;
 
 extern "C" int rgw_on(void) { return !has("wideview_off"); }
 
+// 1.1.39: raw last gear byte (05/00 228: 2 = R). AA HUD Wide View's screen reader reads it (rgw_gear, same .so) to skip
+// recording the iDrive reverse/PDC top-view that otherwise crowds out nav frames. Unused by CarPlay — no behaviour change here.
+extern "C" int rgw_gear(void) { return (int)g_gearLast; }
+
 // Where the picture goes (0.2.0-beta.21). The service's HUD display normally; on the MINI digital cluster (family mini-digital,
 // IC_MID-G3_5) the service has no HUD transport ("HUD 480x240 when fitted. No transport row"), but the one HUD terminal there, 82/00
 // in the cluster unit (display 0 to the service, 'cluster'), is what feeds the windshield HUD: on a car with the digital cluster and
