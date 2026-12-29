@@ -75,7 +75,7 @@ class ReAsk(unittest.TestCase):
         d = Path(cls.tmp.name)
         (d / 'h.c').write_text(HARNESS)
         cls.exe = d / 'h'
-        subprocess.run(['clang', '-w', '-DWV_REASK_MS=300u', '-DWV_ENDASK_MS=300u', '-DWV_ENDASK2_MS=600u', '-I', str(UP / 'src'), '-o', str(cls.exe), str(d / 'h.c')], check=True)
+        subprocess.run(['clang', '-w', '-DWV_REASK_MS=300u', '-DWV_ENDASK_MS=300u', '-DWV_ENDASK2_MS=600u', '-DWV_ZEROASK_MS=300u', '-DWV_ZEROASK2_MS=600u', '-I', str(UP / 'src'), '-o', str(cls.exe), str(d / 'h.c')], check=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -150,6 +150,28 @@ class ReAsk(unittest.TestCase):
         n = self.session(self.accepted() + [act, 0.1, end, 0.5, control(0xAE01), 0.8, control(0xAE01), 0.5, control(0xAE01)])
         self.assertEqual(self.stops, 2)
         self.assertEqual(n, 3)
+
+    def test_never_active_restarts(self):
+        # 1.1.40: a firmware/app that sends one route message with route_state 0 and no maneuvers (KakaoNavi / Naver Map started
+        # before CarPlay): the route never goes active, so the updates are stopped and started to make the app resend from the start
+        rgu = control(0x5201, tlv(1, b'\x00'))
+        n = self.session(self.accepted() + [rgu, 0.4, control(0xAE01)])
+        self.assertEqual(self.stops, 1)
+        self.assertEqual(n, 2)
+
+    def test_never_active_restarts_twice_then_stops(self):
+        # at most twice a link, as the other re-asks
+        rgu = control(0x5201, tlv(1, b'\x00'))
+        n = self.session(self.accepted() + [rgu, 0.4, control(0xAE01), 0.4, control(0xAE01), 0.4, control(0xAE01)])
+        self.assertEqual(self.stops, 2)
+        self.assertEqual(n, 3)
+
+    def test_active_message_no_zero_restart(self):
+        # a route that does go active must NOT trigger the never-active restart
+        rgu = control(0x5201, tlv(1, b'\x01'))
+        n = self.session(self.accepted() + [rgu, 0.4, control(0xAE01), 0.4, control(0xAE01)])
+        self.assertEqual(self.stops, 0)
+        self.assertEqual(n, 1)
 
     def test_early_end_then_route_again_no_restart(self):
         act = control(0x5201, tlv(1, b'\x01'))

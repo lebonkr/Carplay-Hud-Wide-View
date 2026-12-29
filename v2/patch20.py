@@ -261,6 +261,9 @@ int rg_file_read(const char *path, char *buf, unsigned cap) {'''),
      "#ifndef WV_ENDASK2_MS\n#define WV_ENDASK2_MS 60000u /* and once more after this */\n#endif\n"
      "#ifndef WV_ENDWIN_MS\n#define WV_ENDWIN_MS 30000u /* an end this soon after the link's first route message is an early end */\n#endif\n"
      "static volatile u32 wv_first_ms, wv_end_ms, wv_ereask, wv_had_route; /* Wide View 1.1.37, per link */\n"
+     "#ifndef WV_ZEROASK_MS\n#define WV_ZEROASK_MS 8000u /* Wide View 1.1.40: a route message came but route_state never 1 this long after the first (pre-started KakaoNavi/Naver: iOS does not resend the maneuvers on reconnect): stopped and started */\n#endif\n"
+     "#ifndef WV_ZEROASK2_MS\n#define WV_ZEROASK2_MS 20000u /* and once more after this */\n#endif\n"
+     "static volatile u32 wv_zreask; /* Wide View 1.1.40, per link */\n"
      "static volatile u32 wv_noman_ms, wv_mreask;"),
     ("  if (!wv_rg_n++) {\n",
      "  if (!wv_rg_n++) {\n    wv_first_ms = rg_now_ms() | 1; /* Wide View 1.1.37 */\n"),
@@ -271,8 +274,21 @@ int rg_file_read(const char *path, char *buf, unsigned cap) {'''),
      "    wv_end_ms = rg_now_ms() | 1;\n"
      "}\n"),
     ("    wv_rg_n = 0, wv_reinj = 0, wv_noman_ms = 0, wv_mreask = 0;\n",
-     "    wv_rg_n = 0, wv_reinj = 0, wv_noman_ms = 0, wv_mreask = 0, wv_first_ms = 0, wv_end_ms = 0, wv_ereask = 0, wv_had_route = 0;\n"),
+     "    wv_rg_n = 0, wv_reinj = 0, wv_noman_ms = 0, wv_mreask = 0, wv_first_ms = 0, wv_end_ms = 0, wv_ereask = 0, wv_had_route = 0, wv_zreask = 0;\n"),
     ("  if (accepted && injected && !wv_mreask && wv_noman_ms && rg_now_ms() - wv_noman_ms >= WV_REASK_MS) { /* Wide View 1.0.27 */\n",
+     "  if (accepted && injected && wv_zreask < 2 && wv_rg_n && !wv_had_route && wv_first_ms\n"
+     "      && rg_now_ms() - wv_first_ms >= (wv_zreask ? WV_ZEROASK2_MS : WV_ZEROASK_MS)) { /* Wide View 1.1.40: a route message came but it never went active (pre-started Kakao/Naver) */\n"
+     "    lock();\n"
+     "    if (!out_left && !out_hold_len) {\n"
+     "      wv_zreask++;\n"
+     "      log_text(wv_zreask == 1 ? \"RG route state never active after the connection (pre-started guidance, no maneuvers resent): stopping and starting the updates\\n\"\n"
+     "                              : \"RG route state still never active: stopping and starting the updates once more\\n\");\n"
+     "      inject_stop();\n"
+     "      wv_reinj = 1;\n"
+     "      inject_start();\n"
+     "    }\n"
+     "    unlock();\n"
+     "  }\n"
      "  if (accepted && injected && wv_ereask < 2 && wv_end_ms && st.route_state != 1\n"
      "      && rg_now_ms() - wv_end_ms >= (wv_ereask ? WV_ENDASK2_MS : WV_ENDASK_MS)) { /* Wide View 1.1.37 */\n"
      "    lock();\n"
